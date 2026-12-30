@@ -10,6 +10,7 @@ import {
   Database,
   FileBox,
   Flame,
+  FolderInput,
   HardDrive,
   Layers,
   MessageCircle,
@@ -24,6 +25,7 @@ export type AppModuleId =
   | 'junk-clean'
   | 'big-files'
   | 'social-clean'
+  | 'chat-migration'
   | 'ai-tool-cleanup'
   | 'system-slim'
   | 'driver-cleanup'
@@ -46,6 +48,7 @@ export const APP_MODULE_META: AppModuleMeta[] = [
   { id: 'junk-clean', label: 'junkClean', icon: Trash2 },
   { id: 'big-files', label: 'bigFiles', icon: FileBox },
   { id: 'social-clean', label: 'socialClean', icon: MessageCircle },
+  { id: 'chat-migration', label: 'chatMigration', icon: FolderInput },
   // AI 工具清理和社交专清同属「清理」组：都是按工具聚合、可勾选删除的形态。
   { id: 'ai-tool-cleanup', label: 'aiToolCleanup', icon: Bot },
   { id: 'system-slim', label: 'systemSlim', icon: Layers },

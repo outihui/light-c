@@ -6,6 +6,7 @@
 // 模块声明
 mod ai;
 mod ai_models;
+mod chat_migration;
 mod cleaner;
 mod commands;
 mod data_dir;
@@ -105,6 +106,13 @@ pub fn run() {
             add_big_file_exclusion,
             remove_big_file_exclusion,
             scan_social_cache,
+            // 聊天记录迁移（微信 / QQ）：迁移到其他磁盘并在原位置保留目录映射
+            scan_chat_data_roots,
+            list_chat_migrations,
+            migrate_chat_data,
+            cancel_chat_migration,
+            restore_chat_migration,
+            repair_chat_mapping,
             scan_ai_tool_caches,
             delete_ai_tool_caches,
             list_ai_cache_files,

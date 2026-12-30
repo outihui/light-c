@@ -7,6 +7,8 @@
   "aiToolCleanup": "AI Tool Cleanup",
   "aiToolCleanupDesc": "Track the caches left behind by AI clients and coding assistants.",
   "socialCleanDesc": "Clean cache files from WeChat, QQ, DingTalk, Lark and other apps",
+  "chatMigration": "Chat History Migration",
+  "chatMigrationDesc": "Move WeChat / QQ chat data to another disk and keep a folder mapping at the original location",
   "systemSlim": "System Slim",
   "systemSlimDesc": "Adjust system settings to reclaim several GB of disk space",
   "driverCleanup": "Old Drivers",

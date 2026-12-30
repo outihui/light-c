@@ -5,6 +5,7 @@
 export { JunkCleanModule } from './JunkCleanModule';
 export { BigFilesModule } from './BigFilesModule';
 export { SocialCleanModule } from './SocialCleanModule';
+export { ChatMigrationModule } from './ChatMigrationModule';
 export { SystemSlimModule } from './SystemSlimModule';
 export { DriverCleanupModule } from './DriverCleanupModule';
 export { LeftoversModule } from './LeftoversModule';

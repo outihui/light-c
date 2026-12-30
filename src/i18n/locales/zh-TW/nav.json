@@ -7,6 +7,8 @@
   "aiToolCleanup": "AI 工具清理",
   "aiToolCleanupDesc": "統計 AI 用戶端與編程助手留下的快取目錄。",
   "socialCleanDesc": "清理微信、QQ、釘釘、飛書等軟體的快取檔案",
+  "chatMigration": "聊天記錄遷移",
+  "chatMigrationDesc": "將微信、QQ 的聊天資料遷移到其他磁碟，原位置保留目錄映射",
   "systemSlim": "系統瘦身",
   "systemSlimDesc": "透過調整系統配置，釋放數 GB 的磁碟空間",
   "driverCleanup": "舊驅動清理",

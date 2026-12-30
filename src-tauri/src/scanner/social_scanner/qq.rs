@@ -14,14 +14,11 @@ impl SocialScanner {
     // QQ 路径检测
     // ========================================================================
 
-    /// 检测传统 QQ 路径
+    /// 汇总 QQ 数据目录的基础候选（注册表、文档目录、安装目录旁、全盘搜索）。
     ///
-    /// 路径溯源优先级：
-    /// 1. 注册表 HKCU\Software\Tencent\QQ\PersonalFolder
-    /// 2. 默认文档目录下的 "Tencent Files"
-    /// 3. 全盘搜索 "Tencent Files" 文件夹
-    pub(super) fn detect_qq_paths(&self) -> Option<Vec<SocialAppPath>> {
-        let mut paths = Vec::new();
+    /// 返回 `(候选路径列表, 是否来自注册表自定义路径)`。清理扫描与聊天记录迁移
+    /// 共用这一份来源，避免两边“能扫到 / 能迁移”的目录各自判断而漂移。
+    fn collect_qq_base_candidates(&self) -> (Vec<PathBuf>, bool) {
         let mut found_base_paths = Vec::new();
         let registry_path = self.read_qq_registry_path();
         let is_custom = registry_path.is_some();
@@ -61,6 +58,20 @@ impl SocialScanner {
             }
         }
 
+        // 迁移后的原位置映射与新盘真实目录指向同一份数据，只保留先入列的原位置候选。
+        (Self::dedupe_candidates_by_real_path(found_base_paths), is_custom)
+    }
+
+    /// 检测传统 QQ 路径
+    ///
+    /// 路径溯源优先级：
+    /// 1. 注册表 HKCU\Software\Tencent\QQ\PersonalFolder
+    /// 2. 默认文档目录下的 "Tencent Files"
+    /// 3. 全盘搜索 "Tencent Files" 文件夹
+    pub(super) fn detect_qq_paths(&self) -> Option<Vec<SocialAppPath>> {
+        let mut paths = Vec::new();
+        let (found_base_paths, is_custom) = self.collect_qq_base_candidates();
+
         for base_path in found_base_paths {
             info!("发现QQ目录: {}", base_path.display());
             self.scan_qq_base_directory(&base_path, is_custom, &mut paths);
@@ -80,6 +91,70 @@ impl SocialScanner {
         } else {
             Some(paths)
         }
+    }
+
+    /// 收集“可以整体迁移”的 QQ 数据根候选（老账号数据根 + 数据根下的 nt_qq）。
+    ///
+    /// 账号目录本身会被上提到父级数据根，避免只迁移一个账号而漏掉同根下的其他账号。
+    pub(super) fn qq_root_candidates(&self) -> Vec<PathBuf> {
+        let (base_paths, _) = self.collect_qq_base_candidates();
+        let mut roots: Vec<PathBuf> = Vec::new();
+        for base_path in base_paths {
+            let root = Self::normalize_qq_root(&base_path);
+            if !root.is_dir() {
+                continue;
+            }
+            let key = Self::normalize_path_key(&root);
+            if !roots
+                .iter()
+                .any(|candidate| Self::normalize_path_key(candidate) == key)
+            {
+                roots.push(root);
+            }
+        }
+        roots
+    }
+
+    /// 把候选目录归一成整棵 QQ 数据根。
+    fn normalize_qq_root(path: &Path) -> PathBuf {
+        let name_is_tencent_files = path
+            .file_name()
+            .and_then(|name| name.to_str())
+            .is_some_and(|name| name.eq_ignore_ascii_case("Tencent Files"));
+        if name_is_tencent_files {
+            return path.to_path_buf();
+        }
+
+        // 账号目录本身（注册表 PersonalFolder 可能直接指向账号目录）→ 上提到父级数据根
+        if Self::is_qq_account_directory_itself(path) {
+            if let Some(parent) = path.parent() {
+                let parent_is_root = parent
+                    .file_name()
+                    .and_then(|name| name.to_str())
+                    .is_some_and(|name| name.eq_ignore_ascii_case("Tencent Files"))
+                    || Self::looks_like_qq_data_root(parent);
+                if parent_is_root {
+                    return parent.to_path_buf();
+                }
+            }
+            return path.to_path_buf();
+        }
+
+        if Self::looks_like_qq_data_root(path) {
+            return path.to_path_buf();
+        }
+
+        // 目录下嵌着 Tencent Files 或 nt_qq 时，迁移该内层目录本身
+        let nested_tencent = path.join("Tencent Files");
+        if nested_tencent.is_dir() {
+            return nested_tencent;
+        }
+        let nested_ntqq = path.join("nt_qq");
+        if nested_ntqq.is_dir() {
+            return nested_ntqq;
+        }
+
+        path.to_path_buf()
     }
 
     /// 扫描一个 QQ 数据目录候选。候选有两种形态，必须分开处理：

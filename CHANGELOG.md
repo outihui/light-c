@@ -4,6 +4,11 @@ English is the default changelog. See [简体中文](CHANGELOG-zh.md).
 
 Older release notes live on the [GitHub Releases page](https://github.com/evanlau/LightC/releases).
 
+## v2.21.0
+
+- Chat History Migration is now available for WeChat and QQ: move chat data to another disk while the original location keeps a mapping, so chat history remains viewable and the apps keep working as before.
+- Data is copied and verified before switching, the copy stage can be cancelled safely, and a finished migration can be moved back to the original disk or have its mapping repaired later.
+
 ## v2.20.2
 
 - While Windows Update is downloading or installing, junk cleanup pauses the update cache selection and explains why; update staging leftovers can now be cleaned, and locked update files are skipped instead of being scheduled for deletion on reboot.

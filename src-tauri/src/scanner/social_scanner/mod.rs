@@ -6,6 +6,7 @@
 // 单个扫描器持续膨胀，也方便针对不同客户端版本独立修复漏扫问题。
 // ============================================================================
 
+mod chat_roots;
 mod common;
 mod core;
 mod dingtalk;
@@ -18,4 +19,5 @@ mod wechat;
 mod whatsapp;
 mod wxwork;
 
+pub use chat_roots::*;
 pub use core::*;

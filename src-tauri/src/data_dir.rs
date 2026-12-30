@@ -45,12 +45,14 @@ const PORTABLE_MIGRATION_DIR: &str = ".migration";
 const PORTABLE_MIGRATION_STATE_FILE: &str = "legacy_appdata_v1.json";
 
 /// 迁移数据目录时只复制 LightC 明确拥有的数据，避免用户误选磁盘根目录后把无关文件继续带到新位置。
-const MIGRATABLE_DATA_ENTRIES: [&str; 7] = [
+const MIGRATABLE_DATA_ENTRIES: [&str; 8] = [
     "install_history.json",
     // 用户主动确认的误报保护规则必须随自定义数据目录一起迁移。
     "leftover_whitelist.json",
     // 大文件排除名单同理：用户逐条攒出来的，换数据目录后丢了他得重新排一遍。
     "big_file_exclusions.json",
+    // 聊天记录迁移映射是用户磁盘布局的一部分，丢失后模块将无法识别和修复已建立的目录联接。
+    "chat_migration_mappings.json",
     "logs",
     "reg_backups",
     "disk_growth_snapshots",

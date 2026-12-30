@@ -91,32 +91,41 @@ impl SocialScanner {
         Self::add_scan_path(paths, "NTQQ", nt_temp, FileCategory::TempCache, false);
     }
 
-    pub(super) fn detect_ntqq_paths(&self) -> Option<Vec<SocialAppPath>> {
-        let mut paths = Vec::new();
-
+    /// 汇总 NTQQ 数据根候选（LocalAppData 默认位置、注册表自定义路径、安装目录旁）。
+    fn collect_ntqq_base_candidates(&self) -> Vec<PathBuf> {
+        let mut bases: Vec<PathBuf> = Vec::new();
         // NTQQ 主目录
         let ntqq_base = PathBuf::from(format!("{}\\Tencent\\QQ\\nt_qq", self.local_appdata));
         if ntqq_base.is_dir() {
-            info!("发现NTQQ目录: {}", ntqq_base.display());
-            self.collect_ntqq_paths(&ntqq_base, &mut paths);
+            bases.push(ntqq_base.clone());
         }
 
         // 尝试从注册表读取 NTQQ 自定义路径
         if let Some(registry_path) = self.read_ntqq_registry_path() {
             let custom_base = PathBuf::from(&registry_path);
-            if custom_base.is_dir() && custom_base != ntqq_base {
-                info!("发现NTQQ自定义目录: {}", custom_base.display());
-                self.collect_ntqq_paths(&custom_base, &mut paths);
+            if custom_base.is_dir() && custom_base != ntqq_base && !bases.contains(&custom_base) {
+                bases.push(custom_base);
             }
         }
 
         // 安装目录推出的 nt_qq：QQ 常把数据放在安装目录或同级目录的自定义位置，
         // 例如 D:\software\qq\install + D:\software\qq\data\nt_qq
         for candidate in self.ntqq_install_adjacent_paths() {
-            if candidate != ntqq_base {
-                info!("发现NTQQ安装目录旁数据目录: {}", candidate.display());
-                self.collect_ntqq_paths(&candidate, &mut paths);
+            if candidate != ntqq_base && !bases.contains(&candidate) {
+                bases.push(candidate);
             }
+        }
+
+        // 迁移后的原位置映射与新盘真实目录指向同一份数据，只保留先入列的原位置候选。
+        Self::dedupe_candidates_by_real_path(bases)
+    }
+
+    pub(super) fn detect_ntqq_paths(&self) -> Option<Vec<SocialAppPath>> {
+        let mut paths = Vec::new();
+
+        for base in self.collect_ntqq_base_candidates() {
+            info!("发现NTQQ目录: {}", base.display());
+            self.collect_ntqq_paths(&base, &mut paths);
         }
 
         // NTQQ 全局缓存
@@ -135,6 +144,56 @@ impl SocialScanner {
         } else {
             Some(paths)
         }
+    }
+
+    /// 收集“可以整体迁移”的 NTQQ 数据根候选。
+    pub(super) fn ntqq_root_candidates(&self) -> Vec<PathBuf> {
+        let mut roots: Vec<PathBuf> = Vec::new();
+        for base in self.collect_ntqq_base_candidates() {
+            let root = Self::normalize_ntqq_root(&base);
+            if !root.is_dir() {
+                continue;
+            }
+            let key = Self::normalize_path_key(&root);
+            if !roots
+                .iter()
+                .any(|candidate| Self::normalize_path_key(candidate) == key)
+            {
+                roots.push(root);
+            }
+        }
+        roots
+    }
+
+    /// 把 NTQQ 候选目录归一成整棵 nt_qq 数据根。
+    fn normalize_ntqq_root(path: &Path) -> PathBuf {
+        // 自定义路径直接指向某个账号目录时，上提到 nt_qq 数据根
+        if Self::looks_like_ntqq_account(path) {
+            if let Some(parent) = path.parent() {
+                if parent
+                    .file_name()
+                    .and_then(|name| name.to_str())
+                    .is_some_and(|name| name.eq_ignore_ascii_case("nt_qq"))
+                {
+                    return parent.to_path_buf();
+                }
+            }
+            return path.to_path_buf();
+        }
+
+        if path
+            .file_name()
+            .and_then(|name| name.to_str())
+            .is_some_and(|name| name.eq_ignore_ascii_case("nt_qq"))
+        {
+            return path.to_path_buf();
+        }
+
+        let nested = path.join("nt_qq");
+        if nested.is_dir() {
+            return nested;
+        }
+        path.to_path_buf()
     }
 
     /// 扫描 NTQQ 数据根目录：其下是各账号目录，另有 global 全局目录。

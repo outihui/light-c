@@ -32,17 +32,11 @@ impl SocialScanner {
     // 微信路径检测
     // ========================================================================
 
-    /// 检测微信路径
+    /// 汇总微信数据目录的基础候选（注册表、文档目录、全盘搜索）。
     ///
-    /// 路径溯源优先级：
-    /// 1. 注册表自定义路径
-    ///    - 旧版 3.x：HKCU\Software\Tencent\WeChat\FileSavePath
-    ///    - 新版 4.x：HKCU\Software\Tencent\Weixin（FileSavePath / InstallPath 同级目录）
-    ///    - 值为 "MyDocument:" 时使用系统文档目录
-    /// 2. 文档目录下的 "WeChat Files" / "xwechat_files"
-    /// 3. 各盘常见目录浅层搜索（含盘符根目录），作为保底方案
-    pub(super) fn detect_wechat_paths(&self) -> Option<Vec<SocialAppPath>> {
-        let mut paths = Vec::new();
+    /// 返回 `(候选路径列表, 是否来自注册表自定义路径)`。清理扫描与聊天记录迁移
+    /// 共用这一份来源，避免两边“能扫到 / 能迁移”的目录各自判断而漂移。
+    pub(super) fn collect_wechat_base_candidates(&self) -> (Vec<PathBuf>, bool) {
         let mut found_base_paths: Vec<PathBuf> = Vec::new();
 
         // ----------------------------------------------------------------
@@ -108,11 +102,26 @@ impl SocialScanner {
             }
         }
 
-        // ----------------------------------------------------------------
-        // 步骤 4: 扫描找到的所有基础路径
-        // ----------------------------------------------------------------
-        let is_custom = registry_result.is_some();
+        let from_registry = registry_result.is_some();
+        // 迁移后的原位置映射与新盘真实目录指向同一份数据，只保留先入列的原位置候选。
+        let found_base_paths = Self::dedupe_candidates_by_real_path(found_base_paths);
+        (found_base_paths, from_registry)
+    }
 
+    /// 检测微信路径
+    ///
+    /// 路径溯源优先级：
+    /// 1. 注册表自定义路径
+    ///    - 旧版 3.x：HKCU\Software\Tencent\WeChat\FileSavePath
+    ///    - 新版 4.x：HKCU\Software\Tencent\Weixin（FileSavePath / InstallPath 同级目录）
+    ///    - 值为 "MyDocument:" 时使用系统文档目录
+    /// 2. 文档目录下的 "WeChat Files" / "xwechat_files"
+    /// 3. 各盘常见目录浅层搜索（含盘符根目录），作为保底方案
+    pub(super) fn detect_wechat_paths(&self) -> Option<Vec<SocialAppPath>> {
+        let mut paths = Vec::new();
+        let (found_base_paths, is_custom) = self.collect_wechat_base_candidates();
+
+        // 扫描找到的所有基础路径
         for base_path in found_base_paths {
             info!("发现微信目录: {}", base_path.display());
             if Self::looks_like_wechat4_account(&base_path) {
@@ -128,6 +137,65 @@ impl SocialScanner {
         } else {
             Some(paths)
         }
+    }
+
+    /// 收集“可以整体迁移”的微信数据根候选。
+    ///
+    /// 与清理扫描共用同一批溯源入口，只把结果归一成适合建立目录映射的整棵数据根：
+    /// 账号目录或嵌套目录会尽量上提/定位到 `WeChat Files` / `xwechat_files`。
+    pub(super) fn wechat_root_candidates(&self) -> Vec<PathBuf> {
+        let (base_paths, _) = self.collect_wechat_base_candidates();
+        let mut roots: Vec<PathBuf> = Vec::new();
+        for base_path in base_paths {
+            let root = Self::normalize_wechat_root(&base_path);
+            if !root.is_dir() {
+                continue;
+            }
+            let key = Self::normalize_path_key(&root);
+            if !roots
+                .iter()
+                .any(|candidate| Self::normalize_path_key(candidate) == key)
+            {
+                roots.push(root);
+            }
+        }
+        roots
+    }
+
+    /// 把候选目录归一成整棵微信数据根。
+    fn normalize_wechat_root(path: &Path) -> PathBuf {
+        // 目录名本身就是数据根
+        if path
+            .file_name()
+            .and_then(|name| name.to_str())
+            .is_some_and(Self::is_wechat_data_dir_name)
+        {
+            return path.to_path_buf();
+        }
+
+        // 账号目录：父目录是标准数据根时上提，让整个账号集合一起迁移
+        if Self::looks_like_wechat_account(path) || Self::looks_like_wechat4_account(path) {
+            if let Some(parent) = path.parent() {
+                if parent
+                    .file_name()
+                    .and_then(|name| name.to_str())
+                    .is_some_and(Self::is_wechat_data_dir_name)
+                {
+                    return parent.to_path_buf();
+                }
+            }
+            return path.to_path_buf();
+        }
+
+        // 目录内部再嵌一层标准数据根
+        for data_dir_name in WECHAT_DATA_DIR_NAMES {
+            let nested = path.join(data_dir_name);
+            if nested.is_dir() {
+                return nested;
+            }
+        }
+
+        path.to_path_buf()
     }
 
     /// 将微信根目录、账号目录和多开目录统一归一为“可扫描账号根”。

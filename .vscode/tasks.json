@@ -1,0 +1,33 @@
+{
+  "version": "2.0.0",
+  "tasks": [
+    {
+      "label": "LightC: 前端构建",
+      "type": "shell",
+      "command": "npm.cmd",
+      "args": ["run", "build"],
+      "options": { "cwd": "${workspaceFolder}" },
+      "problemMatcher": []
+    },
+    {
+      "label": "LightC: 构建 release exe（含前端）",
+      "type": "shell",
+      "command": "cargo",
+      "args": ["build", "--release", "--features", "tauri/custom-protocol"],
+      "options": { "cwd": "${workspaceFolder}/src-tauri" },
+      "dependsOn": ["LightC: 前端构建"],
+      "dependsOrder": "sequence",
+      "group": { "kind": "build", "isDefault": true },
+      "problemMatcher": []
+    },
+    {
+      "label": "LightC: 开发运行（tauri dev）",
+      "type": "shell",
+      "command": "npm.cmd",
+      "args": ["run", "tauri", "dev"],
+      "options": { "cwd": "${workspaceFolder}" },
+      "isBackground": true,
+      "problemMatcher": []
+    }
+  ]
+}

@@ -45,6 +45,8 @@ export interface ModulesState {
   bigFiles: ModuleState;
   /** 社交软件清理模块 */
   social: ModuleState;
+  /** 聊天记录迁移模块（微信 / QQ） */
+  chatMigration: ModuleState;
   /** 系统瘦身模块 */
   system: ModuleState;
   /** 旧驱动清理模块 */
@@ -137,6 +139,7 @@ const initialModulesState: ModulesState = {
   junk: { ...initialModuleState },
   bigFiles: { ...initialModuleState },
   social: { ...initialModuleState },
+  chatMigration: { ...initialModuleState },
   system: { ...initialModuleState },
   driverCleanup: { ...initialModuleState },
   leftovers: { ...initialModuleState },
@@ -161,6 +164,7 @@ const ModuleStateContexts: { [K in keyof ModulesState]: React.Context<ModuleStat
   junk: createContext<ModuleState | null>(null),
   bigFiles: createContext<ModuleState | null>(null),
   social: createContext<ModuleState | null>(null),
+  chatMigration: createContext<ModuleState | null>(null),
   system: createContext<ModuleState | null>(null),
   driverCleanup: createContext<ModuleState | null>(null),
   leftovers: createContext<ModuleState | null>(null),
@@ -366,6 +370,7 @@ export function DashboardProvider({ children }: DashboardProviderProps) {
             <ModuleStateContexts.junk.Provider value={modules.junk}>
               <ModuleStateContexts.bigFiles.Provider value={modules.bigFiles}>
                 <ModuleStateContexts.social.Provider value={modules.social}>
+                  <ModuleStateContexts.chatMigration.Provider value={modules.chatMigration}>
                   <ModuleStateContexts.system.Provider value={modules.system}>
                     <ModuleStateContexts.driverCleanup.Provider value={modules.driverCleanup}>
                       <ModuleStateContexts.leftovers.Provider value={modules.leftovers}>
@@ -385,6 +390,7 @@ export function DashboardProvider({ children }: DashboardProviderProps) {
                       </ModuleStateContexts.leftovers.Provider>
                     </ModuleStateContexts.driverCleanup.Provider>
                   </ModuleStateContexts.system.Provider>
+                  </ModuleStateContexts.chatMigration.Provider>
                 </ModuleStateContexts.social.Provider>
               </ModuleStateContexts.bigFiles.Provider>
             </ModuleStateContexts.junk.Provider>

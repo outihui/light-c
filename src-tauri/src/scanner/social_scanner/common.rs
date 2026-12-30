@@ -7,6 +7,7 @@
 // ============================================================================
 
 use super::core::{FileCategory, SocialAppPath, SocialScanner};
+use std::collections::HashSet;
 use std::path::{Path, PathBuf};
 
 impl SocialScanner {
@@ -114,6 +115,26 @@ impl SocialScanner {
             key.pop();
         }
         key
+    }
+
+    /// 按“真实路径”去除重复候选。
+    ///
+    /// 为什么不能只用路径字符串去重：聊天数据迁移后，原位置是目录联接、新盘上是真实目录，
+    /// 两条路径字符串不同却指向同一份数据；都保留会让社交清理把同一批文件统计、列出两次，
+    /// 删除时还会出现“第一条删掉了、第二条提示不存在”。这里保留先入列的候选（原位置优先）。
+    pub(super) fn dedupe_candidates_by_real_path(candidates: Vec<PathBuf>) -> Vec<PathBuf> {
+        let mut kept: Vec<PathBuf> = Vec::new();
+        let mut seen: HashSet<String> = HashSet::new();
+        for candidate in candidates {
+            // canonicalize 会解开路径上的目录联接，让原位置与真实目录落到同一个键上。
+            let real_key = std::fs::canonicalize(&candidate)
+                .map(|resolved| Self::normalize_path_key(&resolved))
+                .unwrap_or_else(|_| Self::normalize_path_key(&candidate));
+            if seen.insert(real_key) {
+                kept.push(candidate);
+            }
+        }
+        kept
     }
 
     /// 判断盘符根目录下的某个目录是不是系统自带的。
